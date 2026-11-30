@@ -1,0 +1,55 @@
+name: Build Buka Router
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  android:
+    name: Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+      - name: Build APK
+        working-directory: android
+        run: gradle assembleDebug --no-daemon
+      - name: Rename APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk BukaRouter.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BukaRouter-Android
+          path: BukaRouter.apk
+
+  ios:
+    name: iOS IPA (belum ditandatangani)
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pasang XcodeGen
+        run: brew install xcodegen || true
+      - name: Buat proyek Xcode
+        working-directory: ios
+        run: xcodegen generate
+      - name: Build app
+        working-directory: ios
+        run: |
+          xcodebuild -project BukaRouter.xcodeproj -target BukaRouter \
+            -sdk iphoneos -configuration Release SYMROOT="$PWD/build" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+      - name: Kemas jadi IPA
+        working-directory: ios
+        run: |
+          mkdir -p Payload
+          cp -R build/Release-iphoneos/BukaRouter.app Payload/
+          zip -qr ../BukaRouter.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BukaRouter-iOS
+          path: BukaRouter.ipa
